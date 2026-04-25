@@ -274,7 +274,6 @@ class MainWindow(QMainWindow):
             ShapeKind.ELLIPSE: "Эллипс",
             ShapeKind.CIRCLE: "Круг",
             ShapeKind.TRIANGLE: "Треугольник",
-            ShapeKind.LINE: "Линия",
         }
 
     def _set_tool(self, kind: ShapeKind) -> None:
