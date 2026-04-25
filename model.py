@@ -10,8 +10,7 @@ from PyQt6.QtGui import QColor, QPainter, QPen, QPolygonF
 
 class ShapeKind(str, Enum):
     CIRCLE = "circle"
-    RECTANGLE = "rectangle"
-    ELLIPSE = "ellipse"
+    SQUARE = "square"
     TRIANGLE = "triangle"
     LINE = "line"
 
@@ -61,10 +60,24 @@ class Shape:
     def resize_by(self, dw: float, dh: float, bounds: Bounds) -> None:
         new_w = max(self.MIN_SIZE, self._width + dw)
         new_h = max(self.MIN_SIZE, self._height + dh)
-        new_w, new_h = self._clamp_size_to_bounds(new_w, new_h, bounds)
+        max_w, max_h = self._max_size_for_center(bounds)
+
+        # Если увеличение по любой оси невозможно, отменяем увеличение целиком.
+        if (dw > 0 and new_w > max_w) or (dh > 0 and new_h > max_h):
+            return
+
+        new_w = min(new_w, max_w)
+        new_h = min(new_h, max_h)
         self._width = new_w
         self._height = new_h
         self._center = self._clamp_center_to_bounds(self._center, self._width, self._height, bounds)
+
+    def _max_size_for_center(self, bounds: Bounds) -> tuple[float, float]:
+        cx = self._center.x()
+        cy = self._center.y()
+        max_w = max(self.MIN_SIZE, 2.0 * min(cx, bounds.width - cx))
+        max_h = max(self.MIN_SIZE, 2.0 * min(cy, bounds.height - cy))
+        return max_w, max_h
 
     def _clamp_size_to_bounds(self, width: float, height: float, bounds: Bounds) -> tuple[float, float]:
         max_w = max(self.MIN_SIZE, bounds.width)
@@ -90,6 +103,12 @@ class Shape:
             self._center.y() - self._height / 2.0,
             self._width,
             self._height,
+        )
+
+    def required_canvas_size(self) -> tuple[float, float]:
+        return (
+            self._center.x() + self._width / 2.0,
+            self._center.y() + self._height / 2.0,
         )
 
     def _draw_geometry(self, painter: QPainter) -> None:
@@ -121,26 +140,22 @@ class CircleShape(Shape):
         return dx * dx + dy * dy <= radius * radius
 
 
-class RectangleShape(Shape):
+class SquareShape(Shape):
+    def __init__(self, center: QPointF, size: float, color: QColor) -> None:
+        super().__init__(center, size, size, color)
+
+    def resize_by(self, dw: float, dh: float, bounds: Bounds) -> None:
+        d = max(dw, dh)
+        super().resize_by(d, d, bounds)
+        size = min(self._width, self._height)
+        self._width = size
+        self._height = size
+
     def _draw_geometry(self, painter: QPainter) -> None:
         painter.drawRect(self._rect())
 
     def _hit_test(self, point: QPointF) -> bool:
         return self._rect().contains(point)
-
-
-class EllipseShape(Shape):
-    def _draw_geometry(self, painter: QPainter) -> None:
-        painter.drawEllipse(self._rect())
-
-    def _hit_test(self, point: QPointF) -> bool:
-        rx = self._width / 2.0
-        ry = self._height / 2.0
-        if rx <= 0 or ry <= 0:
-            return False
-        nx = (point.x() - self._center.x()) / rx
-        ny = (point.y() - self._center.y()) / ry
-        return nx * nx + ny * ny <= 1.0
 
 
 class TriangleShape(Shape):
@@ -207,7 +222,7 @@ class LineShape(Shape):
 
 
 class ShapeFactory:
-    DEFAULT_W = 120.0
+    DEFAULT_W = 80.0
     DEFAULT_H = 80.0
 
     @staticmethod
@@ -215,10 +230,8 @@ class ShapeFactory:
         color = QColor("#7fb3ff")
         if kind == ShapeKind.CIRCLE:
             return CircleShape(center, 90.0, color)
-        if kind == ShapeKind.RECTANGLE:
-            return RectangleShape(center, ShapeFactory.DEFAULT_W, ShapeFactory.DEFAULT_H, color)
-        if kind == ShapeKind.ELLIPSE:
-            return EllipseShape(center, ShapeFactory.DEFAULT_W, ShapeFactory.DEFAULT_H, color)
+        if kind == ShapeKind.SQUARE:
+            return SquareShape(center, ShapeFactory.DEFAULT_W, color)
         if kind == ShapeKind.TRIANGLE:
             return TriangleShape(center, ShapeFactory.DEFAULT_W, ShapeFactory.DEFAULT_H, color)
         return LineShape(center, 130.0, color)
@@ -259,3 +272,15 @@ class ShapeStorage:
             if shape.contains(point):
                 hits.append(shape)
         return hits
+
+    def required_canvas_size(self) -> tuple[int, int]:
+        if not self.__items:
+            return (0, 0)
+
+        req_w = 0.0
+        req_h = 0.0
+        for shape in self.__items:
+            w, h = shape.required_canvas_size()
+            req_w = max(req_w, w)
+            req_h = max(req_h, h)
+        return (int(req_w + 0.999), int(req_h + 0.999))

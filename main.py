@@ -23,9 +23,10 @@ class CanvasWidget(QWidget):
         super().__init__()
         self._storage = storage
         self._status_label = status_label
-        self._selected_tool = ShapeKind.RECTANGLE
+        self._selected_tool = ShapeKind.SQUARE
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setMinimumSize(200, 140)
         self._update_status()
 
     def set_tool(self, kind: ShapeKind) -> None:
@@ -44,6 +45,7 @@ class CanvasWidget(QWidget):
     def remove_selected(self) -> int:
         removed = self._storage.remove_selected()
         if removed:
+            self._update_minimum_size_constraint()
             self.update()
             self._update_status()
         return removed
@@ -65,7 +67,6 @@ class CanvasWidget(QWidget):
         super().paintEvent(event)
 
     def resizeEvent(self, event) -> None:
-        self._clamp_all_to_bounds()
         self._update_status()
         super().resizeEvent(event)
 
@@ -120,6 +121,7 @@ class CanvasWidget(QWidget):
         shape.move_by(0.0, 0.0, self._bounds())
         shape.set_selected(True)
         self._storage.add(shape)
+        self._update_minimum_size_constraint()
 
     def _toggle_or_select_hits(self, hits, ctrl_pressed: bool) -> None:
         if ctrl_pressed:
@@ -152,6 +154,7 @@ class CanvasWidget(QWidget):
         for shape in selected:
             shape.move_by(dx, dy, bounds)
 
+        self._update_minimum_size_constraint()
         self.update()
         self._update_status()
 
@@ -178,6 +181,7 @@ class CanvasWidget(QWidget):
         for shape in selected:
             shape.resize_by(dw, dh, bounds)
 
+        self._update_minimum_size_constraint()
         self.update()
         self._update_status()
 
@@ -186,6 +190,12 @@ class CanvasWidget(QWidget):
         for shape in self._storage.all():
             shape.move_by(0.0, 0.0, bounds)
             shape.resize_by(0.0, 0.0, bounds)
+
+    def _update_minimum_size_constraint(self) -> None:
+        req_w, req_h = self._storage.required_canvas_size()
+        min_w = max(200, req_w)
+        min_h = max(140, req_h)
+        self.setMinimumSize(min_w, min_h)
 
     def _update_status(self) -> None:
         self._status_label.setText(
@@ -270,14 +280,14 @@ class MainWindow(QMainWindow):
         delete_action.triggered.connect(self._canvas.remove_selected)
         toolbar.addAction(delete_action)
 
-        self._set_tool(ShapeKind.RECTANGLE)
+        self._set_tool(ShapeKind.SQUARE)
 
     def _tool_titles(self) -> dict[ShapeKind, str]:
         return {
-            ShapeKind.RECTANGLE: "Прямоугольник",
-            ShapeKind.ELLIPSE: "Эллипс",
+            ShapeKind.SQUARE: "Квадрат",
             ShapeKind.CIRCLE: "Круг",
             ShapeKind.TRIANGLE: "Треугольник",
+            ShapeKind.LINE: "Линия",
         }
 
     def _set_tool(self, kind: ShapeKind) -> None:
