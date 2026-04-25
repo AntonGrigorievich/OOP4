@@ -159,11 +159,15 @@ class CanvasWidget(QWidget):
         dw, dh = 0.0, 0.0
         if key == Qt.Key.Key_Left:
             dw = -self.RESIZE_STEP
+            dh = -self.RESIZE_STEP
         elif key == Qt.Key.Key_Right:
             dw = self.RESIZE_STEP
+            dh = self.RESIZE_STEP
         elif key == Qt.Key.Key_Up:
+            dw = -self.RESIZE_STEP
             dh = -self.RESIZE_STEP
         elif key == Qt.Key.Key_Down:
+            dw = self.RESIZE_STEP
             dh = self.RESIZE_STEP
 
         selected = self._storage.selected()
